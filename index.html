@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>האנליסט החכם</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Custom scrollbar for trade history */
+        #tradeHistory::-webkit-scrollbar { width: 4px; }
+        #tradeHistory::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); }
+        #tradeHistory::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.5); border-radius: 2px; }
+        #tradeHistory::-webkit-scrollbar-thumb:hover { background: rgba(139, 92, 246, 0.8); }
+    </style>
+    <script type="importmap">
+{
+  "imports": {
+    "chart.js/": "https://aistudiocdn.com/chart.js@^4.5.1/",
+    "chartjs-chart-financial": "https://unpkg.com/chartjs-chart-financial@0.2.0/dist/chartjs-chart-financial.js",
+    "chart.js": "https://aistudiocdn.com/chart.js@^4.5.1"
+  }
+}
+</script>
+</head>
+<body class="min-h-screen antialiased overflow-x-hidden text-slate-100 font-[Inter] bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950">
+
+    <div class="relative">
+        <!-- Toast -->
+        <div id="toast" class="fixed top-4 left-4 right-4 md:right-auto z-50 rounded-xl border border-white/10 bg-slate-800/90 backdrop-blur px-4 py-3 shadow-lg text-sm hidden opacity-0 transition-opacity duration-300"></div>
+
+        <!-- Floating profile for Ben ("תותה") -->
+        <button id="profileBtn" class="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-2 hover:bg-white/15 transition">
+          <span class="text-xs">בן — תותה</span>
+          <i data-lucide="user" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Header -->
+        <header class="px-4 md:px-8 pt-6 pb-4">
+          <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 border border-white/20 shadow-lg">
+                    <i data-lucide="brain-circuit" class="w-6 h-6 text-white"></i>
+                </div>
+                <h1 class="text-2xl tracking-tight font-semibold">האנליסט החכם</h1>
+            </div>
+            <div class="flex items-center gap-3">
+              <button id="alertsBtn" class="relative p-2 rounded-lg hover:bg-white/10 transition">
+                <i data-lucide="bell" class="w-5 h-5"></i>
+                <span id="alertIndicator" class="absolute top-1 right-1 w-2 h-2 bg-rose-500 rounded-full hidden"></span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Top KPIs - Compact -->
+        <section class="px-4 md:px-8 pb-3">
+          <div class="max-w-7xl mx-auto">
+            <div class="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-800/70 to-indigo-900/50 p-4">
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="text-xs text-slate-400">שווי השוק</span>
+                    <i data-lucide="pie-chart" class="w-3.5 h-3.5 text-slate-400"></i>
+                  </div>
+                  <div id="kpiTotalValue" class="text-lg tracking-tight font-semibold">—</div>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="text-xs text-slate-400">שינוי 24ש</span>
+                    <i data-lucide="activity" class="w-3.5 h-3.5 text-slate-400"></i>
+                  </div>
+                  <div id="kpiChange" class="text-lg tracking-tight font-semibold text-emerald-400">+0.00%</div>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="text-xs text-slate-400">נפח מסחר</span>
+                    <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-slate-400"></i>
+                  </div>
+                  <div id="kpiVolume" class="text-lg tracking-tight font-semibold">—</div>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="text-xs text-slate-400">מטבעות במעקב</span>
+                    <i data-lucide="layers" class="w-3.5 h-3.5 text-slate-400"></i>
+                  </div>
+                  <div id="kpiCoinsCount" class="text-lg tracking-tight font-semibold">5</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Main Grid -->
+        <main class="md:px-8 pr-4 pb-8 pl-4">
+          <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+            <!-- Main Content Column -->
+            <section class="lg:col-span-8 space-y-4">
+              
+              <!-- Coin Details Card -->
+              <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-800/90 to-indigo-900/80 backdrop-blur overflow-hidden">
+                <div class="p-5 border-b border-white/10">
+                    <div class="flex items-center justify-between">
+                        <button class="hover:bg-white/10 transition rounded-lg p-2" title="קודם" id="prevCoin">
+                          <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                        </button>
+                        <div class="text-center">
+                          <p class="text-xs text-slate-400">מחיר נוכחי</p>
+                          <p id="currentPrice" class="text-2xl font-semibold mt-1">—</p>
+                        </div>
+                        <button class="hover:bg-white/10 transition rounded-lg p-2" title="הבא" id="nextCoin">
+                          <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-4 mt-5">
+                        <div id="coinBadge" class="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg"></div>
+                        <div class="flex-1">
+                          <h3 id="coinTitle" class="text-xl tracking-tight font-semibold">...</h3>
+                          <p id="coinDesc" class="text-xs text-slate-400 mt-1">...</p>
+                          <div class="flex flex-wrap gap-2 mt-2 items-center">
+                            <span id="coinSymbolPill" class="px-2 py-1 rounded-md bg-indigo-500/15 text-indigo-300 text-xs font-medium">...</span>
+                            <span id="coinMoodPill" class="px-2 py-1 rounded-md bg-emerald-500/15 text-emerald-300 text-xs font-medium">...</span>
+                          </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                          <h4 class="text-base tracking-tight font-semibold">ביצועים (30 יום)</h4>
+                          <p class="text-xs text-slate-400 mt-1">נרות יפניים יומיים</p>
+                        </div>
+                        <div class="flex gap-2">
+                          <button id="aiAnalyzeBtn" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-500/15 text-indigo-200 border border-indigo-400/20 hover:bg-indigo-500/25 text-xs transition disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <span>ניתוח AI</span>
+                          </button>
+                        </div>
+                    </div>
+                    <div class="mt-3 h-44"><canvas id="priceChart"></canvas></div>
+
+                    <div class="grid grid-cols-3 gap-3 mt-4">
+                        <div class="rounded-xl bg-white/5 border border-white/10 p-3"><p class="text-xs text-slate-400">מחזור 24ש</p><p id="metricVol" class="text-sm font-medium mt-1">—</p></div>
+                        <div class="rounded-xl bg-white/5 border border-white/10 p-3"><p class="text-xs text-slate-400">שווי שוק</p><p id="metricMcap" class="text-sm font-medium mt-1">—</p></div>
+                        <div class="rounded-xl bg-white/5 border border-white/10 p-3"><p class="text-xs text-slate-400">דירוג</p><p id="metricRank" class="text-sm font-medium mt-1">—</p></div>
+                    </div>
+
+                    <div id="aiInsightContainer" class="mt-4 rounded-xl bg-indigo-500/5 border border-indigo-400/20 p-4 text-xs text-slate-200 min-h-[80px]">
+                        <div class="flex items-start gap-3">
+                          <i data-lucide="sparkles" class="w-4 h-4 text-indigo-300 flex-shrink-0 mt-0.5"></i>
+                          <div class="flex-1">
+                            <p class="font-medium text-indigo-200 mb-1">תובנות מהאנליסט החכם</p>
+                            <div id="aiInsight" class="text-slate-300 leading-relaxed">הזן מפתח OpenRouter صالح כדי להפעיל את ה-AI...</div>
+                          </div>
+                        </div>
+                    </div>
+                </div>
+              </div>
+              
+              <!-- Smart Analyst Card -->
+              <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-800/90 to-indigo-900/80 backdrop-blur p-5">
+                <div class="flex items-center justify-between mb-4">
+                  <div class="flex items-center gap-2"><i data-lucide="bot" class="w-4 h-4 text-indigo-300"></i><h3 class="text-base tracking-tight font-semibold">האנליסט החכם</h3></div>
+                  <button id="tutaBtn" class="text-xs px-2 py-1 rounded-md bg-white/10 hover:bg-white/15 border border-white/10">תותה!</button>
+                </div>
+                <div class="space-y-3">
+                  <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+                    <div class="flex items-center justify-between mb-2"><span class="text-xs text-slate-400">ניתוח טכני</span><i data-lucide="activity" class="w-3.5 h-3.5 text-indigo-300"></i></div>
+                    <div class="space-y-1">
+                      <p id="taRsi" class="text-xs font-medium">RSI (14): <span class="text-indigo-200">—</span></p>
+                      <p id="taMacd" class="text-xs font-medium">MACD: <span class="text-indigo-200">—</span></p>
+                      <p id="taTrend" class="text-xs font-medium">מגמה: <span class="text-indigo-200">—</span></p>
+                      <p id="taSupport" class="text-xs font-medium">תמיכה: <span class="text-emerald-300">—</span></p>
+                      <p id="taResistance" class="text-xs font-medium">התנגדות: <span class="text-rose-300">—</span></p>
+                    </div>
+                  </div>
+                  <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+                    <div class="flex items-center justify-between mb-2"><span class="text-xs text-slate-400">סנטימנט שוק</span><i data-lucide="smile" class="w-3.5 h-3.5 text-indigo-300"></i></div>
+                    <p id="sentLabel" class="text-sm font-medium mb-1">—</p>
+                    <p id="analystNote" class="text-xs text-indigo-300">יופי תותה! ממשיך לעקוב…</p>
+                  </div>
+                  <div class="rounded-xl bg-white/5 border border-white/10 p-3">
+                    <div class="flex items-center justify-between mb-2"><span class="text-xs text-slate-400">המלצת מסחר</span><span id="recPill" class="text-[11px] px-2 py-1 rounded-md bg-slate-500/15 text-slate-200 border border-white/10">המתן</span></div>
+                    <p id="recExplain" class="text-xs text-slate-300 leading-relaxed">—</p>
+                    <div class="mt-2 flex items-center gap-1 text-[11px] text-slate-400"><i data-lucide="shield-check" class="w-3 h-3"></i><span>ניתוח מבוסס-כללים</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Market Overview Card -->
+              <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-800/90 to-indigo-900/80 backdrop-blur p-5">
+                <div class="flex items-center justify-between mb-4"><h3 class="text-base tracking-tight font-semibold">סקירת שוק</h3><span class="text-xs text-slate-400">עדכון אחרון: <span id="marketUpdateTime">—</span></span></div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="rounded-xl bg-white/5 border border-white/10 p-3"><p class="text-xs text-slate-400 mb-1">דומיננטיות BTC</p><p id="btcDominance" class="text-lg font-semibold">—</p></div>
+                  <div class="rounded-xl bg-white/5 border border-white/10 p-3"><p class="text-xs text-slate-400 mb-1">מדד פחד ותאווה</p><p id="fearGreedIndex" class="text-lg font-semibold">—</p></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Sidebar Column -->
+            <section class="lg:col-span-4 space-y-4">
+              
+              <!-- Asset List Card -->
+              <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-800/80 to-indigo-900/70 backdrop-blur p-5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-lg tracking-tight font-semibold">רשימת מטבעות</h3>
+                  <div class="flex items-center gap-2 text-xs text-slate-400">
+                    <span id="lastUpdated">—</span>
+                    <i data-lucide="refresh-ccw" class="w-4 h-4"></i>
+                  </div>
+                </div>
+                <div id="assetList" class="mt-3 space-y-2">
+                    <p class="text-gray-400 text-sm">טוען נתונים...</p>
+                </div>
+              </div>
+              
+              <!-- Trading Simulator Card -->
+              <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-800/90 to-indigo-900/80 backdrop-blur p-5">
+                <div class="flex items-center justify-between mb-4">
+                  <div class="flex items-center gap-2"><i data-lucide="gamepad-2" class="w-4 h-4 text-emerald-300"></i><h3 class="text-base tracking-tight font-semibold">סימולטור מסחר</h3></div>
+                  <div class="text-xs px-2 py-1 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-400/20"><span id="simBalance">$10,000</span></div>
+                </div>
+                <div class="space-y-3">
+                  <div class="rounded-xl bg-white/5 border border-white/10 p-3"><div class="flex items-center justify-between mb-2"><span class="text-xs text-slate-400">פוזיציה נוכחית</span><i data-lucide="wallet" class="w-3.5 h-3.5 text-indigo-300"></i></div><div id="positionInfo" class="text-xs text-slate-300"><p>אין פוזיציה פתוחה</p></div></div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button id="buyBtn" class="px-3 py-2 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-400/20 hover:bg-emerald-500/25 text-xs font-medium transition flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>קנה</button>
+                    <button id="sellBtn" class="px-3 py-2 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-400/20 hover:bg-rose-500/25 text-xs font-medium transition flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed" disabled><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>מכור</button>
+                  </div>
+                  <div class="rounded-xl bg-white/5 border border-white/10 p-3 max-h-32 overflow-y-auto">
+                    <div class="flex items-center justify-between mb-2"><span class="text-xs text-slate-400">היסטוריית עסקאות</span><i data-lucide="history" class="w-3.5 h-3.5 text-indigo-300"></i></div>
+                    <div id="tradeHistory" class="space-y-1.5 text-[11px] text-slate-300"><p class="text-slate-500">אין עסקאות עדיין</p></div>
+                  </div>
+                  <div class="rounded-xl bg-white/5 border border-white/10 p-3"><div class="flex items-center justify-between mb-2"><span class="text-xs text-slate-400">סטטיסטיקות</span><i data-lucide="bar-chart-2" class="w-3.5 h-3.5 text-indigo-300"></i></div><div class="space-y-1 text-xs"><div class="flex justify-between"><span class="text-slate-400">עסקאות:</span><span id="totalTrades" class="font-medium">0</span></div><div class="flex justify-between"><span class="text-slate-400">אחוז הצלחה:</span><span id="winRate" class="font-medium">0%</span></div></div></div>
+                   <div class="rounded-xl bg-white/5 border border-white/10 p-3"><div class="flex items-center justify-between"><span class="text-xs text-slate-400">רווח/הפסד כולל</span><span id="totalPnL" class="text-sm font-medium text-slate-200">$0.00</span></div></div>
+                </div>
+              </div>
+              
+              <!-- Price Alerts Card -->
+              <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-800/80 to-indigo-900/70 backdrop-blur p-5">
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="text-base tracking-tight font-semibold">התראות מחיר</h3>
+                  <button id="addAlertBtn" class="text-xs px-2 py-1 rounded-md bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/20">
+                    <i data-lucide="plus" class="w-3 h-3 inline"></i> הוסף התראה
+                  </button>
+                </div>
+                <div id="alertsList" class="space-y-2">
+                  <p class="text-xs text-slate-400">אין התראות פעילות</p>
+                </div>
+              </div>
+
+              <!-- AI Customization Card -->
+              <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-800/80 to-indigo-900/70 backdrop-blur p-5">
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="text-base tracking-tight font-semibold">התאמה אישית של AI</h3>
+                   <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-300"></i>
+                </div>
+                <div class="space-y-4 text-sm">
+                  <div>
+                    <label for="apiKeyInput" class="block text-xs text-slate-400 mb-1">מפתח OpenRouter API</label>
+                    <div class="flex gap-2">
+                        <input type="password" id="apiKeyInput" class="flex-grow w-full bg-slate-700/50 border border-white/10 rounded-md px-2 py-1.5 text-xs focus:ring-1 focus:ring-indigo-400 focus:border-indigo-400" placeholder="sk-or-...">
+                        <button id="saveApiKeyBtn" class="px-3 py-1.5 rounded-lg bg-indigo-500/15 text-indigo-200 border border-indigo-400/20 hover:bg-indigo-500/25 text-xs font-medium transition">שמור</button>
+                    </div>
+                     <p class="text-xs text-slate-500 mt-1.5">המפתח שלך נשמר באופן מאובטח בדפדפן שלך.</p>
+                  </div>
+                  <div class="border-t border-white/10"></div>
+                  <div>
+                    <label for="aiToneSelect" class="block text-xs text-slate-400 mb-1">סגנון תגובה</label>
+                    <select id="aiToneSelect" disabled class="disabled:opacity-50 disabled:cursor-not-allowed w-full bg-slate-700/50 border border-white/10 rounded-md px-2 py-1.5 text-xs focus:ring-1 focus:ring-indigo-400 focus:border-indigo-400">
+                      <option value="personal">מצחיק ואישי</option>
+                      <option value="professional">מקצועי ואנליטי</option>
+                      <option value="cautious">זהיר ושקול</option>
+                    </select>
+                  </div>
+                   <div>
+                    <label for="aiFocusSelect" class="block text-xs text-slate-400 mb-1">מיקוד הניתוח</label>
+                    <select id="aiFocusSelect" disabled class="disabled:opacity-50 disabled:cursor-not-allowed w-full bg-slate-700/50 border border-white/10 rounded-md px-2 py-1.5 text-xs focus:ring-1 focus:ring-indigo-400 focus:border-indigo-400">
+                      <option value="balanced">מאוזן</option>
+                      <option value="technical">טכני</option>
+                      <option value="sentiment">סנטימנט וחדשות</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+            </section>
+
+          </div>
+        </main>
+    </div>
+
+    <script type="module" src="index.tsx"></script>
+</body>
+</html>
